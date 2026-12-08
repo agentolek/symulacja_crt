@@ -1,53 +1,62 @@
+from constants import M_ELECTRON, Q_ELECTRON
 from dataclasses import dataclass
+from vector2 import Vector2
 import numpy as np
 
-Vector3 = np.ndarray
 
+ELECTRON_GUN_VELOCITY = Vector2(10, 0)
+
+Position = Vector2
 
 @dataclass
 class PointCharge:
-    mass: float
-    charge: float
-    position: Vector3
+    position: Position = Position(0, 0)
+    velocity: Vector2 = ELECTRON_GUN_VELOCITY
+    mass: float = M_ELECTRON
+    charge: float = Q_ELECTRON
 
 
-class DeflectingPlate:
-    """
-    literally a brick in 3d space with potential, just like me :)
-    """
-    potential: float
-    center: Vector3
-    normal: Vector3  # unit vector, points towards field. Parallel to one of the sides.
-    dimensions: Vector3  # length, width, height (x, y, z)
+DEFLECTING_FIELD_LENGTH = 40   # [0, length]
+DEFLECTING_FIELD_HEIGHT = 20   # [0, height]
+DEFLECTING_FIELD_ORIGIN = Position(0, -10)
+DEFLECTING_FIELD_MAX_POTENTIAL = 3
 
-    def get_normal_plane(self) -> tuple[Vector3]:
-        """
-        Returns the four corners of the Plate which determine where it
-        generates its electric field in space.
-        """
-        pass
+class CRT:
 
+    source: list[int] # input voltage for electrons gun
+    particles: list[PointCharge]
+    time_delta: float
+    time_delta_counter: int = 0
+    time_delta_potential: list[int]
 
-def calc_lorentz_force(charge: PointCharge) -> Vector3:
-    pass
+    def __init__(self, source, time_delta, position_counter) -> None:
+        self.source = source
+        self.time_delta = time_delta
+        time_delta_potential = np.lin
 
+    def spawn_charge(self, voltage: int):
+        self.particles += [PointCharge()] * voltage
 
-def model_field_ideal(
-    charge: PointCharge, plate_pair: tuple[DeflectingPlate, DeflectingPlate]
-) -> Vector3:
-    # check if pair of plates has opposite normals, if not error
-    if plate_pair[0].normal != -1 * plate_pair[1].normal:
-        raise ArithmeticError(
-            "Non-parallel plates cannot be used for model field calculation!"
-        )
-    # calc where field applies
+    def calculate_force(self, particle) -> Vector2:
+        x, y = particle.position.x, particle.position.y
+        fx, fy = DEFLECTING_FIELD_ORIGIN.x, DEFLECTING_FIELD_ORIGIN.y
+        if fx < x < fx + DEFLECTING_FIELD_LENGTH and fy < y < fy + DEFLECTING_FIELD_HEIGHT:
+            return 
 
-    # calc force applied to charge
+    def update_speed(self):
+        for particle in self.particles:
+            particle.velocity += self.calculate_force(particle) * self.time_delta
 
+    def update_position(self):
+        for particle in self.particles:
+            particle.position += particle.velocity * self.time_delta
 
-def calc_magnetic_field():
-    pass
-
-
-def calc_initial_speed():
-    pass
+    def next_timestamp(self):
+        try:    
+            voltage = self.source[self.time_delta_counter]
+        except IndexError:
+            voltage = 0
+        self.spawn_charge(voltage)
+        self.update_speed()
+        self.update_position()
+        self.time_delta_counter += 1
