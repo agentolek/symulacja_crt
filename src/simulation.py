@@ -1,7 +1,6 @@
 from constants import M_ELECTRON, Q_ELECTRON
 from dataclasses import dataclass
 from vector2 import Vector2
-import numpy as np
 
 
 ELECTRON_GUN_VELOCITY = Vector2(10, 0)
@@ -21,8 +20,9 @@ DEFLECTING_FIELD_HEIGHT = 20   # [0, height]
 DEFLECTING_FIELD_ORIGIN = Position(0, -10)
 DEFLECTING_FIELD_FORCE_DIRECTION = Vector2(0, 1)
 DEFLECTING_FIELD_FORCE_POTENTIAL = 3
-TIMESTAMP_SPAWNER_COUNTER = 20
+TIMESTAMP_SPAWNER_COUNTER = 40
 SCREEN_X = DEFLECTING_FIELD_ORIGIN.x + 2 * DEFLECTING_FIELD_LENGTH
+HORIZONTAL_SWEEP_FLYBACK_FRACTION = 0.08
 
 class CRT:
 
@@ -30,22 +30,40 @@ class CRT:
     particles: list[PointCharge]
     time_delta: float
     time_delta_counter: int = 0
-    time_delta_potential: list[int]
     potential: float
+    potential_cycle_steps: int
     timestamp_spawner_count = TIMESTAMP_SPAWNER_COUNTER
 
     def __init__(self, source, time_delta, position_counter, screen_x: float = SCREEN_X) -> None:
+        if position_counter <= 0:
+            raise ValueError("position_counter must be positive")
+
         self.source = source
         self.time_delta = time_delta
         self.position_counter = position_counter
         self.screen_x = screen_x
-        self.time_delta_potential = np.linspace(-DEFLECTING_FIELD_FORCE_POTENTIAL, DEFLECTING_FIELD_FORCE_POTENTIAL, position_counter)
-        self.potential_index = 0
-        self.potential = float(self.time_delta_potential[self.potential_index])
+        self.time_delta_counter = 0
+        self.timestamp_spawner_count = TIMESTAMP_SPAWNER_COUNTER
+        self.potential_cycle_steps = position_counter * (TIMESTAMP_SPAWNER_COUNTER + 1)
+        self.potential = 0.0
+        self.update_potential()
         self.particles = []
 
     def spawn_charge(self, voltage: int):
         self.particles += [PointCharge()] * voltage
+
+    def update_potential(self) -> None:
+        """Set a sawtooth potential: slow ramp, then rapid flyback."""
+        phase = (self.time_delta_counter % self.potential_cycle_steps) / self.potential_cycle_steps
+        forward_fraction = 1.0 - HORIZONTAL_SWEEP_FLYBACK_FRACTION
+        if phase < forward_fraction:
+            sweep = phase / forward_fraction
+        else:
+            sweep = (1.0 - phase) / HORIZONTAL_SWEEP_FLYBACK_FRACTION
+        self.potential = (
+            -DEFLECTING_FIELD_FORCE_POTENTIAL
+            + 2 * DEFLECTING_FIELD_FORCE_POTENTIAL * sweep
+        )
 
     def calculate_force(self, particle) -> Vector2:
         x, y = particle.position.x, particle.position.y
@@ -78,6 +96,8 @@ class CRT:
                 particle.position += particle.velocity * self.time_delta
 
     def next_timestamp(self):
+        self.update_potential()
+
         if self.timestamp_spawner_count == 0:
             self.timestamp_spawner_count = TIMESTAMP_SPAWNER_COUNTER
             try:    
@@ -85,8 +105,6 @@ class CRT:
             except IndexError:
                 voltage = 0
             self.spawn_charge(voltage)
-            self.potential = float(self.time_delta_potential[self.potential_index])
-            self.potential_index = (self.potential_index + 1) % self.position_counter
         else:
             self.timestamp_spawner_count -= 1
 

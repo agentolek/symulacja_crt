@@ -95,7 +95,8 @@ def draw_static_scene(canvas, crt: CRT) -> None:
         text=(
             "deflection field "
             f"({DEFLECTING_FIELD_LENGTH} x {DEFLECTING_FIELD_HEIGHT}, "
-            f"potential: +/-{DEFLECTING_FIELD_FORCE_POTENTIAL})"
+            f"sawtooth potential: +/-{DEFLECTING_FIELD_FORCE_POTENTIAL}, "
+            f"cycle: {crt.position_counter} emissions)"
         ),
         fill="#9fd3ff",
         tags="static",
